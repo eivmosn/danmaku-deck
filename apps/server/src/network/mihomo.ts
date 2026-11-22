@@ -13,6 +13,13 @@ export interface ProxyStatus {
   nodes: string[]
 }
 
+/** 一个节点在某个目标地址上的测速结果 */
+export interface NodeDelay {
+  name: string
+  /** 毫秒；测不通为 null */
+  delay: number | null
+}
+
 export interface MihomoOptions {
   baseUrl?: string
   /** 分组名，NAS 上用的是 AUTO */
@@ -46,15 +53,39 @@ export class MihomoClient {
     }
   }
 
-  async selectNode(name: string): Promise<boolean> {
-    const response = await this.fetchImpl(
-      `${this.baseUrl}/proxies/${encodeURIComponent(this.group)}`,
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name }),
-      },
-    )
+  /** 读某个组的成员与当前选择；不传就用构造时的默认组 */
+  async nodes(group = this.group): Promise<ProxyStatus> {
+    const payload = (await this.get(`/proxies/${encodeURIComponent(group)}`)) as ProxiesPayload
+    return { group, node: payload.now ?? '', nodes: payload.all ?? [] }
+  }
+
+  /**
+   * 组内所有节点并行测速。
+   * mihomo 的 /group/<name>/delay 会同时对整组成员发请求，比逐个测快一个数量级。
+   */
+  async groupDelay(group: string, url: string, timeoutMs = 6000): Promise<NodeDelay[]> {
+    const query = new URLSearchParams({ url, timeout: String(timeoutMs) })
+    const payload = (await this.get(
+      `/group/${encodeURIComponent(group)}/delay?${query.toString()}`,
+    )) as Record<string, number>
+
+    return Object.entries(payload ?? {})
+      .map(([name, delay]) => ({
+        name,
+        delay: typeof delay === 'number' && delay > 0 ? delay : null,
+      }))
+      .toSorted(
+        (left, right) =>
+          (left.delay ?? Number.MAX_SAFE_INTEGER) - (right.delay ?? Number.MAX_SAFE_INTEGER),
+      )
+  }
+
+  async selectNode(name: string, group = this.group): Promise<boolean> {
+    const response = await this.fetchImpl(`${this.baseUrl}/proxies/${encodeURIComponent(group)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name }),
+    })
     return response.ok
   }
 

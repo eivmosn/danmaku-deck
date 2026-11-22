@@ -60,3 +60,46 @@ describe('MihomoClient', () => {
     await expect(client.status()).rejects.toThrow('mihomo 返回 500')
   })
 })
+
+describe('MihomoClient 组测速', () => {
+  it('groupDelay 把成员按延迟升序排，测不通的排最后且 delay 为 null', async () => {
+    const client = new MihomoClient({
+      // 结构与 NAS 上 /group/TWITCH/delay 的实际返回一致
+      fetchImpl: (async () =>
+        jsonResponse({
+          '🇯🇵 日本 | JPN 4': 217,
+          '🇩🇪 德国 | DEU 7': 2048,
+          '🇳🇱 荷兰 | NLD 3': 0, // mihomo 用 0 表示这次没测通
+        })) as typeof fetch,
+    })
+
+    const nodes = await client.groupDelay('TWITCH', 'https://www.twitch.tv/')
+    expect(nodes.map((item) => item.name)).toEqual([
+      '🇯🇵 日本 | JPN 4',
+      '🇩🇪 德国 | DEU 7',
+      '🇳🇱 荷兰 | NLD 3',
+    ])
+    expect(nodes[0]?.delay).toBe(217)
+    expect(nodes[2]?.delay).toBeNull()
+  })
+
+  it('nodes(group) 读任意分组，selectNode 能把选择下发到指定分组', async () => {
+    const calls: Array<{ url: string; method?: string; body?: string }> = []
+    const client = new MihomoClient({
+      fetchImpl: (async (url: string, init?: RequestInit) => {
+        calls.push({ url: String(url), method: init?.method, body: init?.body as string })
+        if (init?.method === 'PUT') return jsonResponse({}, true)
+        return jsonResponse({ now: 'TWITCH_AUTO', all: ['TWITCH_AUTO', '🇯🇵 日本 | JPN 4'] })
+      }) as unknown as typeof fetch,
+    })
+
+    const group = await client.nodes('TWITCH')
+    expect(group.group).toBe('TWITCH')
+    expect(group.nodes).toHaveLength(2)
+
+    expect(await client.selectNode('🇯🇵 日本 | JPN 4', 'TWITCH')).toBe(true)
+    const put = calls.find((call) => call.method === 'PUT')
+    expect(put?.url).toContain('/proxies/TWITCH')
+    expect(JSON.parse(put?.body ?? '{}')).toEqual({ name: '🇯🇵 日本 | JPN 4' })
+  })
+})

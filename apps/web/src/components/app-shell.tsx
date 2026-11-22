@@ -1,6 +1,7 @@
 import { useStorage } from '@eivmosn/utils'
 import {
   CircleHelp,
+  Gauge,
   LayoutDashboard,
   MessagesSquare,
   Moon,
@@ -25,6 +26,7 @@ import { useThemeStore } from '@/stores/theme'
 const NAV: Array<{ to: string; label: string; icon: LucideIcon }> = [
   { to: '/', label: '概览', icon: LayoutDashboard },
   { to: '/danmaku', label: '弹幕', icon: MessagesSquare },
+  { to: '/proxy', label: '代理', icon: Gauge },
   { to: '/logs', label: '日志', icon: ScrollText },
   { to: '/settings', label: '设置', icon: Settings },
   { to: '/help', label: '帮助', icon: CircleHelp },

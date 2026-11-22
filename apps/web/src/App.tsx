@@ -7,6 +7,7 @@ import type { LogEntry } from '@/lib/types'
 import { DashboardPage } from '@/pages/dashboard'
 import { DanmakuPage } from '@/pages/danmaku'
 import { HelpPage } from '@/pages/help'
+import { ProxyPage } from '@/pages/proxy'
 import { LogsPage } from '@/pages/logs'
 import { SettingsPage } from '@/pages/settings'
 import { useLiveStore } from '@/stores/live'
@@ -27,6 +28,7 @@ export function App() {
       <Route element={<AppShell />}>
         <Route index element={<DashboardPage />} />
         <Route path="danmaku" element={<DanmakuPage />} />
+        <Route path="proxy" element={<ProxyPage />} />
         <Route path="logs" element={<LogsPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="help" element={<HelpPage />} />
